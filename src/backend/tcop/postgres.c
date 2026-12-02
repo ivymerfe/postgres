@@ -82,6 +82,14 @@
 #include "utils/timestamp.h"
 #include "utils/varlena.h"
 
+simple_query_hook_type simple_query_hook = NULL;
+parse_command_hook_type parse_command_hook = NULL;
+bind_command_hook_type bind_command_hook = NULL;
+execute_command_hook_type execute_command_hook = NULL;
+sync_command_hook_type sync_command_hook = NULL;
+close_command_hook_type close_command_hook = NULL;
+after_command_hook_type after_command_hook = NULL;
+
 /* ----------------
  *		global variables
  * ----------------
@@ -149,6 +157,13 @@ static bool ignore_till_sync = false;
  * in order to reduce overhead for short-lived queries.
  */
 static CachedPlanSource *unnamed_stmt_psrc = NULL;
+
+CachedPlanSource *
+GetUnnamedStatementSource(void)
+{
+	return unnamed_stmt_psrc;
+}
+
 
 /* assorted command-line switches */
 static const char *userDoption = NULL;	/* -D switch */
@@ -1045,6 +1060,10 @@ exec_simple_query(const char *query_string)
 	 */
 	start_xact_command();
 
+	if (simple_query_hook != NULL) {
+		simple_query_hook(query_string);
+	}
+
 	/*
 	 * Zap any pre-existing unnamed statement.  (While not strictly necessary,
 	 * it seems best to define simple-Query mode as if it used the unnamed
@@ -1426,6 +1445,10 @@ exec_parse_message(const char *query_string,	/* string to execute */
 	 * necessary.
 	 */
 	start_xact_command();
+	
+	if (parse_command_hook != NULL) {
+		parse_command_hook(query_string, stmt_name, paramTypes, numParams);
+	}
 
 	/*
 	 * Switch to appropriate context for constructing parsetrees.
@@ -2012,6 +2035,11 @@ exec_bind_message(StringInfo input_message)
 
 	pq_getmsgend(input_message);
 
+	if (bind_command_hook != NULL) {
+		bind_command_hook(portal_name, stmt_name, numPFormats, pformats,
+								numRFormats, rformats, numParams, params);
+	}
+
 	/*
 	 * Obtain a plan from the CachedPlanSource.  Any cruft from (re)planning
 	 * will be generated in MessageContext.  The plan refcount will be
@@ -2219,6 +2247,10 @@ exec_execute_message(const char *portal_name, long max_rows)
 	 * case already due to prior BIND).
 	 */
 	start_xact_command();
+
+	if (execute_command_hook != NULL) {
+		execute_command_hook(portal_name, max_rows);
+	}
 
 	/*
 	 * If we re-issue an Execute protocol request against an existing portal,
@@ -4890,6 +4922,10 @@ PostgresMain(const char *dbname, const char *username)
 					close_target = pq_getmsgstring(&input_message);
 					pq_getmsgend(&input_message);
 
+					if (close_command_hook != NULL) {
+						close_command_hook(close_type, close_target);
+					}
+
 					switch (close_type)
 					{
 						case 'S':
@@ -4968,6 +5004,10 @@ PostgresMain(const char *dbname, const char *username)
 			case PqMsg_Sync:
 				pq_getmsgend(&input_message);
 
+				if (sync_command_hook != NULL) {
+					sync_command_hook();
+				}
+
 				/*
 				 * If pipelining was used, we may be in an implicit
 				 * transaction block. Close it before calling
@@ -5025,6 +5065,9 @@ PostgresMain(const char *dbname, const char *username)
 						(errcode(ERRCODE_PROTOCOL_VIOLATION),
 						 errmsg("invalid frontend message type %d",
 								firstchar)));
+		}
+		if (after_command_hook != NULL) {
+			after_command_hook(firstchar);
 		}
 	}							/* end of input-reading loop */
 }

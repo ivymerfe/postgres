@@ -35,6 +35,8 @@ typedef struct
 } PreparedStatement;
 
 
+extern void ForEachPreparedStatement(void (*cb)(PreparedStatement *, void *), void *arg);
+
 /* Utility statements PREPARE, EXECUTE, DEALLOCATE, EXPLAIN EXECUTE */
 extern void PrepareQuery(ParseState *pstate, PrepareStmt *stmt,
 						 int stmt_location, int stmt_len);

@@ -19,7 +19,41 @@
 #include "storage/procsignal.h"
 #include "utils/guc.h"
 #include "utils/queryenvironment.h"
+#include "utils/plancache.h"
 
+typedef void (*simple_query_hook_type)(const char *query_string);
+extern PGDLLIMPORT simple_query_hook_type simple_query_hook;
+
+typedef void (*parse_command_hook_type)(
+    const char *query_string, /* string to execute */
+    const char *stmt_name,    /* name for prepared stmt */
+    Oid *paramTypes,          /* parameter types */
+    int numParams);
+extern PGDLLIMPORT parse_command_hook_type parse_command_hook;
+
+typedef void (*bind_command_hook_type)(const char *portal_name,
+                                            const char *stmt_name,
+                                            int numPFormats, int16 *pformats,
+                                            int numRFormats, int16 *rformats,
+                                            int numParams,
+                                            ParamListInfo params);
+extern PGDLLIMPORT bind_command_hook_type bind_command_hook;
+
+typedef void (*execute_command_hook_type)(const char *portal_name,
+                                               long max_rows);
+extern PGDLLIMPORT execute_command_hook_type execute_command_hook;
+
+typedef void (*sync_command_hook_type)(void);
+extern PGDLLIMPORT sync_command_hook_type sync_command_hook;
+
+typedef void (*close_command_hook_type)(int close_type,
+                                       const char *close_target);
+extern PGDLLIMPORT close_command_hook_type close_command_hook;
+
+typedef void (*after_command_hook_type)(int command);
+extern PGDLLIMPORT after_command_hook_type after_command_hook;
+
+extern CachedPlanSource *GetUnnamedStatementSource(void);
 
 extern PGDLLIMPORT CommandDest whereToSendOutput;
 extern PGDLLIMPORT const char *debug_query_string;

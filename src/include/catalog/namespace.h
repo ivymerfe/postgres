@@ -159,6 +159,7 @@ extern bool isOtherTempNamespace(Oid namespaceId);
 extern TempNamespaceStatus checkTempNamespaceStatus(Oid namespaceId);
 extern ProcNumber GetTempNamespaceProcNumber(Oid namespaceId);
 extern Oid	GetTempToastNamespace(void);
+extern bool HasTempNamespace(void);
 extern void GetTempNamespaceState(Oid *tempNamespaceId,
 								  Oid *tempToastNamespaceId);
 extern void SetTempNamespaceState(Oid tempNamespaceId,

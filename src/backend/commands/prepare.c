@@ -52,6 +52,20 @@ static ParamListInfo EvaluateParams(ParseState *pstate,
 									EState *estate);
 static Datum build_regtype_array(Oid *param_types, int num_params);
 
+void
+ForEachPreparedStatement(void (*cb)(PreparedStatement *, void *), void *arg)
+{
+	HASH_SEQ_STATUS seq;
+	PreparedStatement *ps;
+
+	if (!prepared_queries)
+		return;
+
+	hash_seq_init(&seq, prepared_queries);
+	while ((ps = hash_seq_search(&seq)) != NULL)
+		cb(ps, arg);
+}
+
 /*
  * Implements the 'PREPARE' utility statement.
  */
@@ -650,14 +664,6 @@ ExplainExecuteQuery(ExecuteStmt *execstmt, IntoClause *into, ExplainState *es,
 	}
 
 	plan_list = cplan->stmt_list;
-
-	/* CREATE TABLE AS EXECUTE needs a single SELECT, as in ExecuteQuery() */
-	if (into &&
-		(list_length(plan_list) != 1 ||
-		 linitial_node(PlannedStmt, plan_list)->commandType != CMD_SELECT))
-		ereport(ERROR,
-				(errcode(ERRCODE_WRONG_OBJECT_TYPE),
-				 errmsg("prepared statement is not a SELECT")));
 
 	/* Explain each query */
 	foreach(p, plan_list)

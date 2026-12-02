@@ -3797,6 +3797,10 @@ GetTempToastNamespace(void)
 	return myTempToastNamespace;
 }
 
+bool HasTempNamespace(void) {
+	return OidIsValid(myTempNamespace);
+}
+
 
 /*
  * GetTempNamespaceState - fetch status of session's temporary namespace
