@@ -1605,22 +1605,35 @@ EncodeSpecialInterval(const Interval *interval, char *str)
 		elog(ERROR, "invalid argument for EncodeSpecialInterval");
 }
 
+timestamp_func_hook_type timestamp_func_hook = NULL;
+
+static inline TimestampTz
+timestamp_func_result(TimestampFuncKind kind, TimestampTz value)
+{
+	if (timestamp_func_hook)
+		return timestamp_func_hook(kind, value);
+	return value;
+}
+
 Datum
 now(PG_FUNCTION_ARGS)
 {
-	PG_RETURN_TIMESTAMPTZ(GetCurrentTransactionStartTimestamp());
+	PG_RETURN_TIMESTAMPTZ(timestamp_func_result(TS_FUNC_TX,
+				GetCurrentTransactionStartTimestamp()));
 }
 
 Datum
 statement_timestamp(PG_FUNCTION_ARGS)
 {
-	PG_RETURN_TIMESTAMPTZ(GetCurrentStatementStartTimestamp());
+	PG_RETURN_TIMESTAMPTZ(timestamp_func_result(TS_FUNC_STATEMENT,
+				GetCurrentStatementStartTimestamp()));
 }
 
 Datum
 clock_timestamp(PG_FUNCTION_ARGS)
 {
-	PG_RETURN_TIMESTAMPTZ(GetCurrentTimestamp());
+	PG_RETURN_TIMESTAMPTZ(timestamp_func_result(TS_FUNC_CLOCK,
+				GetCurrentTimestamp()));
 }
 
 Datum
@@ -1664,7 +1677,7 @@ GetSQLCurrentTimestamp(int32 typmod)
 {
 	TimestampTz ts;
 
-	ts = GetCurrentTransactionStartTimestamp();
+	ts = timestamp_func_result(TS_FUNC_TX, GetCurrentTransactionStartTimestamp());
 	if (typmod >= 0)
 		AdjustTimestampForTypmod(&ts, typmod, NULL);
 	return ts;
@@ -1677,8 +1690,8 @@ Timestamp
 GetSQLLocalTimestamp(int32 typmod)
 {
 	Timestamp	ts;
-
-	ts = timestamptz2timestamp(GetCurrentTransactionStartTimestamp());
+	ts = timestamp_func_result(TS_FUNC_TX, GetCurrentTransactionStartTimestamp());
+	ts = timestamptz2timestamp(ts);
 	if (typmod >= 0)
 		AdjustTimestampForTypmod(&ts, typmod, NULL);
 	return ts;

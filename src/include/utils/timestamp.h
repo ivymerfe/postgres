@@ -17,6 +17,17 @@
 #include "fmgr.h"
 #include "pgtime.h"
 
+typedef enum TimestampFuncKind
+{
+	TS_FUNC_TX,
+	TS_FUNC_STATEMENT,
+	TS_FUNC_CLOCK
+} TimestampFuncKind;
+
+typedef TimestampTz (*timestamp_func_hook_type) (TimestampFuncKind kind,
+												 TimestampTz value);
+extern PGDLLIMPORT timestamp_func_hook_type timestamp_func_hook;
+
 
 /*
  * Functions for fmgr-callable functions.
